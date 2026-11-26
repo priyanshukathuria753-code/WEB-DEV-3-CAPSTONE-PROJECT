@@ -1,0 +1,409 @@
+{
+  "info": {
+    "name": "ParkEasy API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "token",
+      "value": "PASTE_ACCESS_TOKEN"
+    }
+  ],
+  "item": [
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/auth/register",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "register"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test\",\n  \"email\": \"test@park.com\",\n  \"password\": \"123456\",\n  \"role\": \"driver\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/auth/login",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"driver@park.com\",\n  \"password\": \"123456\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Refresh token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/auth/refresh",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "refresh"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"refreshToken\": \"PASTE_REFRESH_TOKEN\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/auth/logout",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "logout"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Get lots",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/lots",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "lots"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create lot (manager/admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/lots",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "lots"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"New Lot\",\n  \"address\": \"Sector 5\",\n  \"hourlyRate\": 40\n}"
+        }
+      }
+    },
+    {
+      "name": "Add slot (manager/admin)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/lots/LOT_ID/slots",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "lots",
+            "LOT_ID",
+            "slots"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"slotNumber\": \"C1\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Get slots with availability",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/lots/LOT_ID/slots?start=2026-12-01T10:00:00Z&end=2026-12-01T12:00:00Z",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "lots",
+            "LOT_ID",
+            "slots"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Book slot (driver)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/reservations",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "reservations"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"slotId\": \"SLOT_ID\",\n  \"startTime\": \"2026-12-01T10:00:00Z\",\n  \"endTime\": \"2026-12-01T12:00:00Z\"\n}"
+        }
+      }
+    },
+    {
+      "name": "My reservations",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/reservations/my",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "reservations",
+            "my"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Exit and pay",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/reservations/RES_ID/exit",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "reservations",
+            "RES_ID",
+            "exit"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Cancel reservation",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/reservations/RES_ID/cancel",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "reservations",
+            "RES_ID",
+            "cancel"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Revenue report (manager/admin)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/reports/revenue",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "reports",
+            "revenue"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Occupancy report (manager/admin)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base}}/api/reports/occupancy",
+          "host": [
+            "{{base}}"
+          ],
+          "path": [
+            "api",
+            "reports",
+            "occupancy"
+          ]
+        }
+      }
+    }
+  ]
+}
