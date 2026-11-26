@@ -1,12 +1,55 @@
-// Centralised error handler
-module.exports = (err, req, res, next) => {
-  let status = err.statusCode || 500;
-  let message = err.message || 'Server error';
-
-  if (err.name === 'ValidationError') status = 400;          // mongoose validation
-  if (err.name === 'CastError') { status = 400; message = 'Invalid id'; }
-  if (err.code === 11000) { status = 400; message = 'Email already registered'; } // duplicate key
-
-  console.log('Error:', message);
-  res.status(status).json({ message });
+/**
+ * Handle unmatched API routes with a 404 error.
+ */
+const notFound = (req, res, next) => {
+  const err = new Error(`Route not found - ${req.originalUrl}`);
+  err.statusCode = 404;
+  next(err);
 };
+
+/**
+ * Centralised error-handling middleware with consistent JSON responses.
+ */
+const errorHandler = (err, req, res, next) => {
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'Internal Server Error';
+
+  // Mongoose invalid ObjectId
+  if (err.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid ${err.path}: ${err.value}`;
+  }
+
+  // Mongoose validation error
+  if (err.name === 'ValidationError') {
+    statusCode = 400;
+    message = Object.values(err.errors)
+      .map((val) => val.message)
+      .join(', ');
+  }
+
+  // MongoDB duplicate key error
+  if (err.code === 11000) {
+    statusCode = 409;
+    const duplicateField = Object.keys(err.keyValue || {}).join(', ');
+    message = `Duplicate value for ${duplicateField}`;
+  }
+
+  // JWT errors
+  if (err.name === 'JsonWebTokenError') {
+    statusCode = 401;
+    message = 'Invalid token, please login again';
+  }
+  if (err.name === 'TokenExpiredError') {
+    statusCode = 401;
+    message = 'Token expired, please refresh or login again';
+  }
+
+  res.status(statusCode).json({
+    success: false,
+    message,
+    ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+  });
+};
+
+module.exports = { notFound, errorHandler };

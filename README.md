@@ -1,4 +1,4 @@
-# ParkEasy - Parking Slot Booking (MERN)
+# ParkEasy - Parking Slot Booking
 
 Drivers find and reserve parking slots and see availability live (Socket.IO).
 Roles: **driver**, **lot manager**, **admin**.

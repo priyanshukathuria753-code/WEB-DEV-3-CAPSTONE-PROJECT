@@ -1,27 +1,51 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
-// protected route: user must send a valid access token
-exports.protect = async (req, res, next) => {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
-    return res.status(401).json({ message: 'Please login first' });
-  }
+/**
+ * Verify JWT access token from Authorization header and attach req.user.
+ */
+const protect = async (req, res, next) => {
   try {
-    const token = header.split(' ')[1];
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      const err = new Error('Not authorized, access token missing');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    const token = authHeader.split(' ')[1];
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id);
-    if (!req.user) return res.status(401).json({ message: 'User not found' });
+
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      const err = new Error('User belonging to this token no longer exists');
+      err.statusCode = 401;
+      return next(err);
+    }
+
+    req.user = user;
     next();
-  } catch (err) {
-    res.status(401).json({ message: 'Invalid or expired token' });
+  } catch (error) {
+    error.statusCode = 401;
+    next(error);
   }
 };
 
-// role based access: allowRoles('manager', 'admin')
-exports.allowRoles = (...roles) => (req, res, next) => {
-  if (!roles.includes(req.user.role)) {
-    return res.status(403).json({ message: 'Access denied for your role' });
-  }
-  next();
+/**
+ * Restrict route access to specific user roles (RBAC).
+ */
+const allowRoles = (...roles) => {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      const err = new Error(
+        `Access denied. Allowed roles: ${roles.join(', ')}`
+      );
+      err.statusCode = 403;
+      return next(err);
+    }
+    next();
+  };
 };
+
+module.exports = { protect, allowRoles };

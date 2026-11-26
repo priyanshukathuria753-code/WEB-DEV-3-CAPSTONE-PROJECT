@@ -1,27 +1,71 @@
-require('dotenv').config();
+const http = require('http');
 const express = require('express');
 const cors = require('cors');
-const http = require('http');
+const dotenv = require('dotenv');
 const { Server } = require('socket.io');
+
 const connectDB = require('./config/db');
-const errorHandler = require('./middleware/errorMiddleware');
+const authRoutes = require('./routes/authRoutes');
+const lotRoutes = require('./routes/lotRoutes');
+const reservationRoutes = require('./routes/reservationRoutes');
+const reportRoutes = require('./routes/reportRoutes');
+const { notFound, errorHandler } = require('./middleware/errorMiddleware');
+
+dotenv.config();
+connectDB();
 
 const app = express();
-app.use(cors({ origin: process.env.CLIENT_URL }));
+const server = http.createServer(app);
+
+const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+
+// Configure Socket.IO for live slot availability updates
+const io = new Server(server, {
+  cors: {
+    origin: allowedOrigin,
+    methods: ['GET', 'POST', 'PATCH'],
+    credentials: true,
+  },
+});
+
+app.set('io', io);
+
+io.on('connection', (socket) => {
+  console.log(`Socket connected: ${socket.id}`);
+
+  socket.on('disconnect', () => {
+    console.log(`Socket disconnected: ${socket.id}`);
+  });
+});
+
+// Middleware
+app.use(
+  cors({
+    origin: allowedOrigin,
+    credentials: true,
+  })
+);
 app.use(express.json());
 
-app.use('/api/auth', require('./routes/authRoutes'));
-app.use('/api/lots', require('./routes/lotRoutes'));
-app.use('/api/reservations', require('./routes/reservationRoutes'));
-app.use('/api/reports', require('./routes/reportRoutes'));
+// Health check
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'ParkEasy API is running',
+  });
+});
 
-app.use(errorHandler); // must be after all routes
+// API Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/lots', lotRoutes);
+app.use('/api/reservations', reservationRoutes);
+app.use('/api/reports', reportRoutes);
 
-const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: process.env.CLIENT_URL } });
-app.set('io', io); // controllers use req.app.get('io')
-io.on('connection', () => console.log('A client connected'));
+// Centralised error handling
+app.use(notFound);
+app.use(errorHandler);
 
-connectDB()
-  .then(() => server.listen(process.env.PORT || 5000, () => console.log('Server running')))
-  .catch((err) => console.log('DB error:', err.message));
+const PORT = process.env.PORT || 5000;
+server.listen(PORT, () => {
+  console.log(`ParkEasy server running on http://localhost:${PORT}`);
+});

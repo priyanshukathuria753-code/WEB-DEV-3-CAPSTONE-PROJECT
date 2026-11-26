@@ -1,10 +1,19 @@
-const router = require('express').Router();
-const { bookSlot, myReservations, cancelReservation, exitSlot } = require('../controllers/reservationController');
+const express = require('express');
+const {
+  createReservation,
+  getMyReservations,
+  cancelReservation,
+  exitReservation,
+} = require('../controllers/reservationController');
 const { protect, allowRoles } = require('../middleware/authMiddleware');
 
-router.post('/', protect, allowRoles('driver'), bookSlot);
-router.get('/my', protect, myReservations);
-router.patch('/:id/cancel', protect, cancelReservation);
-router.patch('/:id/exit', protect, exitSlot);
+const router = express.Router();
+
+router.use(protect);
+
+router.post('/', allowRoles('driver'), createReservation);
+router.get('/my', getMyReservations);
+router.patch('/:id/cancel', cancelReservation);
+router.patch('/:id/exit', exitReservation);
 
 module.exports = router;

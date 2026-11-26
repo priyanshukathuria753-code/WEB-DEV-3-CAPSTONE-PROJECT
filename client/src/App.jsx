@@ -1,49 +1,75 @@
-import { Routes, Route, Link, useNavigate } from 'react-router-dom';
-import { useAuth } from './context/AuthContext.jsx';
-import ProtectedRoute from './components/ProtectedRoute.jsx';
-import Login from './pages/Login.jsx';
-import Register from './pages/Register.jsx';
-import Lots from './pages/Lots.jsx';
-import Slots from './pages/Slots.jsx';
-import MyBookings from './pages/MyBookings.jsx';
-import Dashboard from './pages/Dashboard.jsx';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import Navbar from './components/Navbar';
+import ProtectedRoute from './components/ProtectedRoute';
+import HomePage from './pages/HomePage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import LotsPage from './pages/LotsPage';
+import SlotsPage from './pages/SlotsPage';
+import MyReservationsPage from './pages/MyReservationsPage';
+import ReportsPage from './pages/ReportsPage';
 
-export default function App() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const handleLogout = () => { logout(); navigate('/login'); };
-
+const App = () => {
   return (
-    <>
-      <nav>
-        <b style={{ color: '#fff' }}>ParkEasy</b>
-        {user && <Link to="/">Lots</Link>}
-        {user?.role === 'driver' && <Link to="/my-bookings">My Bookings</Link>}
-        {(user?.role === 'manager' || user?.role === 'admin') && <Link to="/dashboard">Dashboard</Link>}
-        <span style={{ flex: 1 }} />
-        {user ? (
-          <>
-            <span style={{ color: '#fff' }}>{user.name} ({user.role})</span>
-            <button onClick={handleLogout}>Logout</button>
-          </>
-        ) : (
-          <>
-            <Link to="/login">Login</Link>
-            <Link to="/register">Register</Link>
-          </>
-        )}
-      </nav>
-      <div className="container">
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/" element={<ProtectedRoute><Lots /></ProtectedRoute>} />
-          <Route path="/lots/:lotId" element={<ProtectedRoute><Slots /></ProtectedRoute>} />
-          <Route path="/my-bookings" element={<ProtectedRoute roles={['driver']}><MyBookings /></ProtectedRoute>} />
-          <Route path="/dashboard" element={<ProtectedRoute roles={['manager', 'admin']}><Dashboard /></ProtectedRoute>} />
-        </Routes>
-      </div>
-    </>
+    <AuthProvider>
+      <BrowserRouter>
+        <div className="app-shell">
+          <Navbar />
+
+          <main className="container">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+
+              <Route
+                path="/lots"
+                element={
+                  <ProtectedRoute>
+                    <LotsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/lots/:id/slots"
+                element={
+                  <ProtectedRoute>
+                    <SlotsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/my-bookings"
+                element={
+                  <ProtectedRoute>
+                    <MyReservationsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route
+                path="/reports"
+                element={
+                  <ProtectedRoute allowedRoles={['manager', 'admin']}>
+                    <ReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+
+          <footer className="footer">
+            ParkEasy &bull; Live Parking Slot Booking
+          </footer>
+        </div>
+      </BrowserRouter>
+    </AuthProvider>
   );
-}
+};
+
+export default App;

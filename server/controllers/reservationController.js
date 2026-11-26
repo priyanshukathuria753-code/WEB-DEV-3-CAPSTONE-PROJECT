@@ -1,67 +1,233 @@
-const Reservation = require('../models/Reservation');
 const Slot = require('../models/Slot');
+const Reservation = require('../models/Reservation');
 
-exports.bookSlot = async (req, res, next) => {
+const createError = (message, statusCode) => {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+};
+
+/**
+ * POST /api/reservations
+ * Book a parking slot for a time window with overlap prevention (driver only).
+ */
+const createReservation = async (req, res, next) => {
   try {
-    const { slotId, startTime, endTime } = req.body;
+    const { slotId, startTime, endTime, vehicleNumber } = req.body;
+
+    if (!slotId || !startTime || !endTime) {
+      return next(
+        createError('slotId, startTime, and endTime are required', 400)
+      );
+    }
+
     const start = new Date(startTime);
     const end = new Date(endTime);
 
-    if (isNaN(start) || isNaN(end)) return res.status(400).json({ message: 'Valid start and end time required' });
-    if (start >= end) return res.status(400).json({ message: 'End time must be after start time' });
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return next(createError('Invalid startTime or endTime date', 400));
+    }
 
-    const slot = await Slot.findById(slotId);
-    if (!slot) return res.status(404).json({ message: 'Slot not found' });
+    if (end <= start) {
+      return next(createError('endTime must be after startTime', 400));
+    }
 
-    // overlap check: old booking starts before our end AND ends after our start
+    const slot = await Slot.findById(slotId).populate('lot');
+    if (!slot) {
+      return next(createError('Parking slot not found', 404));
+    }
+
+    // Check overlapping active bookings for this slot
     const clash = await Reservation.findOne({
-      slot: slotId,
-      status: 'booked',
+      slot: slot._id,
+      status: 'active',
       startTime: { $lt: end },
-      endTime: { $gt: start }
+      endTime: { $gt: start },
     });
-    if (clash) return res.status(409).json({ message: 'Slot already booked for this time' });
+
+    if (clash) {
+      return next(
+        createError(
+          'This slot is already booked for the selected time window',
+          409
+        )
+      );
+    }
 
     const reservation = await Reservation.create({
-      user: req.user._id, slot: slotId, lot: slot.lot, startTime: start, endTime: end
+      user: req.user._id,
+      slot: slot._id,
+      lot: slot.lot._id,
+      vehicleNumber: vehicleNumber || '',
+      startTime: start,
+      endTime: end,
+      status: 'active',
+      fee: 0,
     });
-    req.app.get('io').emit('slotUpdated', { slotId });
-    res.status(201).json(reservation);
-  } catch (err) { next(err); }
+
+    const populated = await Reservation.findById(reservation._id)
+      .populate('lot', 'name address hourlyRate')
+      .populate('slot', 'slotNumber');
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('slotUpdated', {
+        lotId: slot.lot._id.toString(),
+        slotId: slot._id.toString(),
+        action: 'reserved',
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Slot reserved successfully',
+      reservation: populated,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
-exports.myReservations = async (req, res, next) => {
+/**
+ * GET /api/reservations/my
+ * Get all reservations belonging to the logged-in user.
+ */
+const getMyReservations = async (req, res, next) => {
   try {
-    const list = await Reservation.find({ user: req.user._id })
-      .populate('slot', 'slotNumber').populate('lot', 'name hourlyRate').sort('-startTime');
-    res.json(list);
-  } catch (err) { next(err); }
+    const reservations = await Reservation.find({ user: req.user._id })
+      .populate('lot', 'name address hourlyRate')
+      .populate('slot', 'slotNumber')
+      .sort({ createdAt: -1 });
+
+    res.status(200).json({
+      success: true,
+      count: reservations.length,
+      reservations,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
-exports.cancelReservation = async (req, res, next) => {
+/**
+ * PATCH /api/reservations/:id/cancel
+ * Cancel an active reservation (owner or admin).
+ */
+const cancelReservation = async (req, res, next) => {
   try {
-    const r = await Reservation.findById(req.params.id);
-    if (!r || r.user.toString() !== req.user._id.toString()) return res.status(404).json({ message: 'Reservation not found' });
-    if (r.status !== 'booked') return res.status(400).json({ message: 'Only booked reservations can be cancelled' });
-    r.status = 'cancelled';
-    await r.save();
-    req.app.get('io').emit('slotUpdated', { slotId: r.slot });
-    res.json(r);
-  } catch (err) { next(err); }
+    const reservation = await Reservation.findById(req.params.id);
+
+    if (!reservation) {
+      return next(createError('Reservation not found', 404));
+    }
+
+    if (
+      reservation.user.toString() !== req.user._id.toString() &&
+      req.user.role !== 'admin'
+    ) {
+      return next(
+        createError('You are not authorized to cancel this reservation', 403)
+      );
+    }
+
+    if (reservation.status !== 'active') {
+      return next(
+        createError(
+          `Cannot cancel a reservation that is already ${reservation.status}`,
+          400
+        )
+      );
+    }
+
+    reservation.status = 'cancelled';
+    await reservation.save();
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('slotUpdated', {
+        lotId: reservation.lot.toString(),
+        slotId: reservation.slot.toString(),
+        action: 'cancelled',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Reservation cancelled successfully',
+      reservation,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
 
-// driver leaves the lot -> fee = hours x hourly rate
-exports.exitSlot = async (req, res, next) => {
+/**
+ * PATCH /api/reservations/:id/exit
+ * Complete parking session and calculate fee on exit:
+ * fee = ceil(hours parked) * lot.hourlyRate (minimum 1 hour).
+ */
+const exitReservation = async (req, res, next) => {
   try {
-    const r = await Reservation.findById(req.params.id).populate('lot');
-    if (!r || r.user.toString() !== req.user._id.toString()) return res.status(404).json({ message: 'Reservation not found' });
-    if (r.status !== 'booked') return res.status(400).json({ message: 'Reservation is not active' });
+    const reservation = await Reservation.findById(req.params.id).populate(
+      'lot',
+      'name address hourlyRate'
+    );
 
-    const hours = Math.max(1, Math.ceil((Date.now() - r.startTime) / (1000 * 60 * 60))); // minimum 1 hour
-    r.fee = hours * r.lot.hourlyRate;
-    r.status = 'completed';
-    await r.save();
-    req.app.get('io').emit('slotUpdated', { slotId: r.slot });
-    res.json(r);
-  } catch (err) { next(err); }
+    if (!reservation) {
+      return next(createError('Reservation not found', 404));
+    }
+
+    if (
+      reservation.user.toString() !== req.user._id.toString() &&
+      req.user.role !== 'admin'
+    ) {
+      return next(
+        createError('You are not authorized to exit this reservation', 403)
+      );
+    }
+
+    if (reservation.status !== 'active') {
+      return next(
+        createError(
+          `Cannot exit a reservation that is already ${reservation.status}`,
+          400
+        )
+      );
+    }
+
+    const exitTime = new Date();
+    const durationMs = Math.max(0, exitTime - reservation.startTime);
+    const hours = Math.max(1, Math.ceil(durationMs / (1000 * 60 * 60)));
+    const calculatedFee = hours * reservation.lot.hourlyRate;
+
+    reservation.status = 'completed';
+    reservation.fee = calculatedFee;
+    await reservation.save();
+
+    const io = req.app.get('io');
+    if (io) {
+      io.emit('slotUpdated', {
+        lotId: reservation.lot._id.toString(),
+        slotId: reservation.slot.toString(),
+        action: 'exited',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Exit recorded and parking fee calculated',
+      hoursBilled: hours,
+      fee: calculatedFee,
+      reservation,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+module.exports = {
+  createReservation,
+  getMyReservations,
+  cancelReservation,
+  exitReservation,
 };
